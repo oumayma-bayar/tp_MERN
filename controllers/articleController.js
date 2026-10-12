@@ -1,77 +1,111 @@
-let articles=[
-    { id: 1, title: 'Bienvenue sur le blog', author: 'Admin' },
-    { id: 2, title: "Mon premier server express", author: 'Aya' },
-    { id: 3, title: "Tester une API avec Postman", author: 'Aya' }
-];
+const Article = require("../models/articleModel");
+const User = require("../models/userModel");
 
-const getAllArticles = (req, res) => {
-    res.status(200).json({total:articles.length, articles: articles});
+// 1. Récupérer tous les articles avec les données complètes de l'auteur
+const getAllArticles = async (req, res) => {
+  try {
+    const articles = await Article.find().populate("author", "name email");
+    res.status(200).json(articles);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 };
 
-const getArticleByAuthor = (req, res) => {
-    const {author} = req.query;
+// 2. Créer un nouvel article lié à un auteur
+const createArticle = async (req, res) => {
+  try {
+    const { title, content, authorId } = req.body;
 
-    let resultat = articles;
-    if (author) {
-        resultat = articles.filter(a => a.author === author);
+    if (!title || !content || !authorId) {
+      return res.status(400).json({
+        message: "title, content et authorId sont obligatoires"
+      });
     }
-    res.status(200).json({ total: resultat.length, articles: resultat });
+
+    // Vérifier l'existence réelle de l'auteur dans la collection users
+    const author = await User.findById(authorId);
+
+    if (!author) {
+      return res.status(404).json({
+        message: "Auteur non trouvé (identifiant authorId invalide)"
+      });
+    }
+
+    const newArticle = await Article.create({
+      title,
+      content,
+      author: authorId
+    });
+
+    const populatedArticle = await newArticle.populate("author", "name email");
+    res.status(201).json(populatedArticle);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 };
 
-const getArticleById = (req, res) => {
-    const id = Number(req.params.id);
-    const article = articles.find(a => a.id === id); //=== compare el contenue et type
+// 3. Récupérer un article unique par son ID
+const getArticleById = async (req, res) => {
+  try {
+    const article = await Article.findById(req.params.id)
+      .populate("author", "name email");
+
     if (!article) {
-        return res.status(404).json({ error: `Article ${id} not found` });
+      return res.status(404).json({ message: "Article non trouvé" });
     }
+
     res.status(200).json(article);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 };
 
-let prochainId = 4 ;
-const createArticle = (req, res)=>
-{
-    const {title, author }= req.body;
+// 4. Mettre à jour un article (PUT /api/articles/:id)
+const updateArticle = async (req, res) => {
+  try {
+    const article = await Article.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
 
-    if(!title || !author){
-        return res.status(400).json ({error: "le titre et l'auteur sont obligatoires"});
-
+    if (!article) {
+      return res.status(404).json({
+        message: "Article introuvable pour la mise à jour"
+      });
     }
-    const nouvelArticle = {id : prochainId, title:title, author: author};
-    prochainId = prochainId + 1;
-    articles.push(nouvelArticle);
 
-    res.status(201).json({message: 'Article cree', article: nouvelArticle});
+    const populated = await article.populate("author", "name email");
+    res.status(200).json(populated);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 };
 
-const updateArticle = (req, res) => {
-    const id = Number(req.params.id);
-    const {title, author} = req.body;
+// 5. Supprimer un article (DELETE /api/articles/:id)
+const deleteArticle = async (req, res) => {
+  try {
+    const article = await Article.findByIdAndDelete(req.params.id);
 
-    const index = articles.findIndex(a => a.id === id);
-    if (index === -1) {
-        return res.status(404).json({ error: `Article ${id} not found` });
+    if (!article) {
+      return res.status(404).json({
+        message: "Article introuvable pour la suppression"
+      });
     }
 
-    if (title) articles[index].title = title;
-    if (author) articles[index].author = author;
-    res.status(200).json({ message: 'Article mis à jour', article: articles[index] });
-};
-
- const deleteArticle = (req, res) => {
-    const id = Number(req.params.id);
-    const articleExiste = articles.findIndex(a => a.id === id);
-    if (articleExiste === -1) {
-        return res.status(404).json({ error: `Article ${id} not found` });
-    }
-    articles.splice(articleExiste, 1);
-    res.status(200).json({ message: 'Article supprimé' });
+    res.status(200).json({
+      message: "Article supprimé avec succès",
+      id: req.params.id
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 };
 
 module.exports = {
-    getAllArticles,
-    getArticleByAuthor,
-    getArticleById,
-    createArticle,
-    updateArticle,
-    deleteArticle
+  getAllArticles,
+  createArticle,
+  getArticleById,
+  updateArticle,
+  deleteArticle
 };

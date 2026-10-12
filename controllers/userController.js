@@ -1,87 +1,56 @@
-const {estNonVide, estEmailValide} = require('../utils/validators');
+const User = require ('../models/userModel') ;
 
-let users = [
-    {
-        id: 1,
-        name: "oumayma",
-        email: "oumayma@gmail.com",
-        role: "admin"
-    },
-    {
-        id: 2,
-        name: "manar",
-        email: "manar@gmail.com",
-        role: "user"
-    },
-    {
-        id: 3,
-        name: "rania",
-        email: "rania@gmail.com",
-        role: "user"
+const createUser = async (req, res) => {
+  try {
+    const { name, email, age, role } = req.body;
+
+    if (!name || !email) {
+      return res.status(400).json({
+        message: "Le nom et l'email sont requis"
+      });
     }
-];
 
-const getAllUsers = (req,res) =>{
-    const {role} = req.query;
-let  resultat = users;
-if(role){
-    resultat = users.filter(u => u.role === role);
-}
-    res.status(200).json({total: resultat.length, users: resultat});  
+    // Vérification de doublon d'email
+    const exists = await User.findOne({ email });
+
+    if (exists) {
+      return res.status(409).json({
+        message: "Cet email est déjà utilisé"
+      });
+    }
+
+    const user = await User.create({ name, email, age, role });
+    res.status(201).json(user);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 };
 
-const getUserById = (req,res) =>{
-    const id = Number(req.params.id);
-    const user = users.find(u => u.id === id);
+// 2. Obtenir tous les utilisateurs (GET /api/users)
+const getUsers = async (req, res) => {
+  try {
+    const users = await User.find();
+    res.status(200).json(users);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// 3. Obtenir un utilisateur par son identifiant (GET /api/users/:id)
+const getUserById = async (req, res) => {
+  try {
+    const user = await User.findById(req.params.id);
+
     if (!user) {
-        return res.status(404).json({ error: `User ${id} not found` });
+      return res.status(404).json({
+        message: "Utilisateur non trouvé"
+      });
     }
+
     res.status(200).json(user);
-};
-const createUser = (req, res) => {
-    const { name, email, role } = req.body;
-
-    if (!estNonVide(name)) {
-        return res.status(400).json({
-            error: "Le nom est obligatoire et ne doit pas être vide"
-        });
-    }
-
-    if (!estEmailValide(email)) {
-        return res.status(400).json({
-            error: "L'email est invalide : il doit contenir @"
-        });
-    }
-
-    const nouvelUser = {
-        id: users.length + 1,
-        name: name.trim(),
-        email: email.trim(),
-        role: role.trim()
-    };
-
-    users.push(nouvelUser);
-
-    res.status(201).json({
-        message: "Utilisateur créé",
-        user: nouvelUser
-    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 };
 
-
-const deleteUser = (req,res) =>{
-    const id = Number(req.params.id);
-    const userExiste = users.some(u => u.id === id);
-    if (!userExiste) {
-        return res.status(404).json({ error: `User ${id} not found` });
-    }
-    users = users.filter(u => u.id !== id);
-    res.status(200).json({ message: 'User deleted' });
-};
-
-module.exports = {
-    getAllUsers,
-    getUserById,
-    createUser,
-    deleteUser
-};
+module.exports = { createUser, getUsers, getUserById };

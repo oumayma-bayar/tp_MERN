@@ -1,8 +1,12 @@
 const express = require("express");
+const dotenv = require('dotenv');
+const connect_db = require('./config/db')
 const articleRoutes = require("./routes/articleRoutes");
 const userRoutes = require("./routes/userRoutes");
+dotenv.config();
+
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
@@ -15,7 +19,17 @@ app.use("/api/articles", articleRoutes);
 
 app.use("/api/users", userRoutes);
 
-
+(async () => {
+    try {
+        await connect_db(process.env.MONGODB_URI);
+    app.listen(PORT,()=>{
+        console.log(`server mern en ecoute sur http://localhost:${PORT}`);
+    });
+    }catch(err){
+        console.error('error critique du serveur:',err.message);
+        process.exit(1);
+    }
+})();
 
 app.get("/about", (req, res) => {
     res.json({
