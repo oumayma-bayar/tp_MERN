@@ -51,14 +51,26 @@ const getArticleById = async (req, res) => {
       .populate("author", "name email");
 
     if (!article) {
-      return res.status(404).json({ message: "Article non trouvé" });
+      return res.status(404).json({
+        message: "Article non trouvé"
+      });
     }
 
-    res.status(200).json(article);
+    return res.status(200).json(article);
+
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    if (err.name === "CastError") {
+      return res.status(400).json({
+        message: "Identifiant de ressource invalide (format ObjectId attendu)"
+      });
+    }
+
+    return res.status(500).json({
+      message: err.message
+    });
   }
 };
+
 
 // 4. Mettre à jour un article (PUT /api/articles/:id)
 const updateArticle = async (req, res) => {

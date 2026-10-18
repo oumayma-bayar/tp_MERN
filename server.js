@@ -19,17 +19,7 @@ app.use("/api/articles", articleRoutes);
 
 app.use("/api/users", userRoutes);
 
-(async () => {
-    try {
-        await connect_db(process.env.MONGODB_URI);
-    app.listen(PORT,()=>{
-        console.log(`server mern en ecoute sur http://localhost:${PORT}`);
-    });
-    }catch(err){
-        console.error('error critique du serveur:',err.message);
-        process.exit(1);
-    }
-})();
+
 
 app.get("/about", (req, res) => {
     res.json({
@@ -41,28 +31,6 @@ app.get("/about", (req, res) => {
 
 
 
-app.get("/api/users", (req, res) => {
-    res.json({
-        total: users.length,
-        users: users
-    });
-});
-
-
-
-app.get("/api/users/:id", (req, res) => {
-    const id = Number(req.params.id);
-
-    const user = users.find(user => user.id === id);
-
-    if (!user) {
-        return res.status(404).json({
-            message: "Utilisateur non trouvé"
-        });
-    }
-
-    res.json(user);
-});
 
 
 app.post("/contact", (req, res) => {
@@ -79,7 +47,14 @@ app.post("/contact", (req, res) => {
     });
 });
 
-
-app.listen(PORT, () => {
-    console.log(`Server is running on http://localhost:${PORT}`);
-});
+(async () => {
+    try {
+        await connect_db(process.env.MONGODB_URI);
+    app.listen(PORT,()=>{
+        console.log(`server mern en ecoute sur http://localhost:${PORT}`);
+    });
+    }catch(err){
+        console.error('error critique du serveur:',err.message);
+        process.exit(1);
+    }
+})();
