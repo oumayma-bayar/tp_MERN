@@ -44,6 +44,31 @@ const createArticle = async (req, res) => {
   }
 };
 
+const updateArticle = async (req, res) => {
+  try {
+    const article = await Article.findById  (  
+    req.params.id);
+if (!article) {
+      return res.status(404).json({
+        message: "Article introuvable pour la mise à jour"
+      });
+    }
+    if (req.body.author.toString() !== req.user._id.toString() && req.user.role !== "admin") {
+      return res.status(403).json({
+        message: "Vous n'êtes pas l'auteur de cet article"
+      });
+    }
+    article.title = req.body.title || article.title;
+    article.content = req.body.content || article.content;
+    const updatedArticle = await article.save();
+    const populatedArticle = await updatedArticle.populate("author", "name email");
+    res.status(200).json(populatedArticle);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+
 // 3. Récupérer un article unique par son ID
 const getArticleById = async (req, res) => {
   try {
@@ -71,39 +96,22 @@ const getArticleById = async (req, res) => {
   }
 };
 
-
-// 4. Mettre à jour un article (PUT /api/articles/:id)
-const updateArticle = async (req, res) => {
-  try {
-    const article = await Article.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
-    );
-
-    if (!article) {
-      return res.status(404).json({
-        message: "Article introuvable pour la mise à jour"
-      });
-    }
-
-    const populated = await article.populate("author", "name email");
-    res.status(200).json(populated);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-};
-
 // 5. Supprimer un article (DELETE /api/articles/:id)
 const deleteArticle = async (req, res) => {
   try {
-    const article = await Article.findByIdAndDelete(req.params.id);
-
+    const article = await Article.findById(req.params.id);
     if (!article) {
       return res.status(404).json({
-        message: "Article introuvable pour la suppression"
+        message: "Article non trouvé pour la suppression"
       });
     }
+    if (article.author.toString() !== req.user._id.toString() && req.user.role !== "admin") {
+      return res.status(403).json({
+        message: "Vous n'êtes pas l'auteur de cet article"
+      });
+    }
+
+    await Article.findByIdAndDelete(req.params.id);
 
     res.status(200).json({
       message: "Article supprimé avec succès",
@@ -114,10 +122,26 @@ const deleteArticle = async (req, res) => {
   }
 };
 
+const getMyArticles = async (req, res) => {
+  try {
+    const articles = await Article.find({
+      author: req.user._id
+    }).populate("author", "name email");
+
+    return res.status(200).json(articles);
+  } catch (err) {
+    return res.status(500).json({
+      message: err.message
+    });
+  }
+};
+
+
 module.exports = {
   getAllArticles,
   createArticle,
   getArticleById,
   updateArticle,
-  deleteArticle
+  deleteArticle,
+  getMyArticles
 };

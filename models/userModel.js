@@ -24,7 +24,11 @@ const userSchema = new mongoose.Schema({
     type: Number,
     min: [4, "L'âge minimum autorisé est de 4 ans"]
   },
-
+  password: {
+    type: String,
+    required: [true, "Le mot de passe est obligatoire"],
+    minlength: [6, "Le mot de passe doit contenir au moins 6 caractères"]
+  },
   role: {
     type: String,
     enum: {
