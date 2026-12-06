@@ -84,13 +84,16 @@ const loginUser = async (req, res)=>{
 
     
 
-    return res.status(200).json({
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      token: generateToken(user._id, user.role)
-    });
+return res.status(200).json({
+    message: "Connexion réussie",
+    token: generateToken(user._id, user.role),
+    user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+    }
+});
 
   } catch (err) {
     return res.status(500).json({ message: err.message });

@@ -12,61 +12,89 @@ const getAllArticles = async (req, res) => {
 };
 
 // 2. Créer un nouvel article lié à un auteur
+
+
 const createArticle = async (req, res) => {
-  try {
-    const { title, content, authorId } = req.body;
+    try {
+        const { title, content, category } = req.body;
 
-    if (!title || !content || !authorId) {
-      return res.status(400).json({
-        message: "title, content et authorId sont obligatoires"
-      });
+        // Vérification des champs
+        if (!title || !content || !category) {
+            return res.status(400).json({
+                message: "Le titre, le contenu et la catégorie sont obligatoires"
+            });
+        }
+
+        // Récupérer l'auteur connecté grâce au JWT
+        const authorId = req.user._id;
+
+        // Créer l'article dans MongoDB
+        const newArticle = await Article.create({
+            title,
+            content,
+            category,
+            author: authorId
+        });
+
+        // Récupérer les informations de l'auteur
+        const populatedArticle = await newArticle.populate(
+            "author",
+            "name email"
+        );
+
+        return res.status(201).json({
+            message: "Article créé avec succès",
+            article: populatedArticle
+        });
+
+    } catch (err) {
+        console.error("Erreur création article :", err);
+
+        return res.status(500).json({
+            message: err.message
+        });
     }
-
-    // Vérifier l'existence réelle de l'auteur dans la collection users
-    const author = await User.findById(authorId);
-
-    if (!author) {
-      return res.status(404).json({
-        message: "Auteur non trouvé (identifiant authorId invalide)"
-      });
-    }
-
-    const newArticle = await Article.create({
-      title,
-      content,
-      author: authorId
-    });
-
-    const populatedArticle = await newArticle.populate("author", "name email");
-    res.status(201).json(populatedArticle);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
 };
+
+
+
 
 const updateArticle = async (req, res) => {
-  try {
-    const article = await Article.findById  (  
-    req.params.id);
-if (!article) {
-      return res.status(404).json({
-        message: "Article introuvable pour la mise à jour"
-      });
+    try {
+        const article = await Article.findById(req.params.id);
+
+        if (!article) {
+            return res.status(404).json({
+                message: "Article introuvable pour la mise à jour"
+            });
+        }
+
+        // Vérifier que l'utilisateur est propriétaire ou admin
+        if (
+            article.author.toString() !== req.user._id.toString() &&
+            req.user.role !== "admin"
+        ) {
+            return res.status(403).json({
+                message: "Vous n'êtes pas l'auteur de cet article"
+            });
+        }
+
+        article.title = req.body.title || article.title;
+        article.content = req.body.content || article.content;
+
+        const updatedArticle = await article.save();
+
+        await updatedArticle.populate("author", "name email");
+
+        return res.status(200).json(updatedArticle);
+
+    } catch (err) {
+        return res.status(500).json({
+            message: err.message
+        });
     }
-    if (req.body.author.toString() !== req.user._id.toString() && req.user.role !== "admin") {
-      return res.status(403).json({
-        message: "Vous n'êtes pas l'auteur de cet article"
-      });
-    }
-    article.title = req.body.title || article.title;
-    article.content = req.body.content || article.content;
-    const updatedArticle = await article.save();
-    const populatedArticle = await updatedArticle.populate("author", "name email");
-    res.status(200).json(populatedArticle);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
 };
+
 
 
 // 3. Récupérer un article unique par son ID

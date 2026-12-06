@@ -1,55 +1,60 @@
 
-const jwt = require("jsonwebtoken");
-const User = require("../models/userModel");
+const jwt = require('jsonwebtoken');
+const User = require('../models/userModel');
 
+const JWT_SECRET =
+    process.env.JWT_SECRET || 'polytech_mern_2026_secret_key';
+
+// Middleware de protection JWT
 const protect = async (req, res, next) => {
-  let token;
+    const authHeader = req.headers.authorization;
 
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith("Bearer ")
-  ) {
-    try {
-      token = req.headers.authorization.split(" ")[1];
-
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      req.user = await User.findById(decoded.id).select("-password");
-
-      if (!req.user) {
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
         return res.status(401).json({
-          message: "non autoriser: Utilisateur non trouvé"
+            message: 'Non autorisé : token manquant'
         });
-      }
+    }
 
-      return next();
+    try {
+        const token = authHeader.split(' ')[1];
+
+        const decoded = jwt.verify(token, JWT_SECRET);
+
+        req.user = await User.findById(decoded.id).select('-password');
+
+        if (!req.user) {
+            return res.status(401).json({
+                message: 'Utilisateur non trouvé'
+            });
+        }
+
+        next();
 
     } catch (err) {
-      if (err.name === "TokenExpiredError") {
+        if (err.name === 'TokenExpiredError') {
+            return res.status(401).json({
+                message: 'Session expirée, veuillez vous reconnecter'
+            });
+        }
+
         return res.status(401).json({
-          message: "Votre session a expire, veuillez vous reconnecter"
+            message: 'Token invalide'
         });
-      }
-
-      return res.status(401).json({
-        message: "non autoriser: Token invalide"
-      });
     }
-  }
-
-  return res.status(401).json({
-    message: "non autoriser: Token manquant"
-  });
 };
 
+// Middleware réservé aux administrateurs
 const adminOnly = (req, res, next) => {
-  if (req.user && req.user.role === "admin") {
-    return next();
-  }
+    if (req.user && req.user.role === 'admin') {
+        return next();
+    }
 
-  return res.status(403).json({
-    message: "Accès refusé, rôle admin requis"
-  });
+    return res.status(403).json({
+        message: 'Accès refusé : rôle admin requis'
+    });
 };
 
-module.exports = { protect, adminOnly };
+module.exports = {
+    protect,
+    adminOnly
+};
